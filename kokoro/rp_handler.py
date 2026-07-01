@@ -39,9 +39,30 @@ _LANG_MAP = {
 _PIPELINES = {}
 
 
+def _device():
+    try:
+        import torch
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    except Exception:
+        return "cpu"
+
+
+_DEVICE = _device()
+
+
 def _get_pipeline(lang):
     if lang not in _PIPELINES:
-        _PIPELINES[lang] = KPipeline(lang_code=lang)
+        try:
+            _PIPELINES[lang] = KPipeline(lang_code=lang, device=_DEVICE)
+        except TypeError:
+            # versão sem param device: cria e tenta mover o modelo pra GPU
+            pipe = KPipeline(lang_code=lang)
+            try:
+                if _DEVICE == "cuda" and getattr(pipe, "model", None) is not None:
+                    pipe.model = pipe.model.to("cuda")
+            except Exception:
+                pass
+            _PIPELINES[lang] = pipe
     return _PIPELINES[lang]
 
 
